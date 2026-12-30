@@ -706,7 +706,38 @@ const RAAG_DATA = {
     ],
     phrases: [
       { name: 'Sthayi', seq: 'n, d, S r | g M r S' },
-      { name: 'Antara', seq: 'M P d n | S\' r\' S\' n | d P M g r S' }
+      { name: 'Antara', seq: 'M P d n | S\' n d P M g r S' }
+    ]
+  },
+  bhairavi: {
+    name: 'Bhairavi', dev: 'भैरवी',
+    /* S r g M P d n — all five komal swaras; shuddha Ma and Pa only */
+    warmup: 'S r g M P d n S\' | S\' n d P M g r S',
+    alankars: [
+      { name: 'Alankar 1', seq: 'S r g | r g M | g M P | M P d | P d n | d n S\'' },
+      { name: 'Alankar 2', seq: 'S r S | r g r | g M g | M P M | P d P | d n d | n S\' n' },
+      { name: 'Alankar 3 — Thirds', seq: 'S g | r M | g P | M d | P n | d S\'' },
+      { name: 'Alankar 4 — Five-note', seq: 'S r g r S | r g M g r | g M P M g | M P d P M | P d n d P | d n S\' n d' }
+    ],
+    phrases: [
+      { name: 'Phrase 1 — from mandra Ni', seq: 'n, d, S r | g M g r S' },
+      { name: 'Phrase 2 — descent', seq: 'P d n S\' | S\' n d P M g r S' }
+    ]
+  },
+  aeolian: {
+    name: 'Natural Minor', dev: 'आसावरी',
+    /* S R g M P d n — Aeolian / Asavari thaat; backbone of Bollywood sad songs */
+    warmup: 'S R g M P d n S\' | S\' n d P M g R S',
+    alankars: [
+      { name: 'Alankar 1', seq: 'S R g | R g M | g M P | M P d | P d n | d n S\'' },
+      { name: 'Alankar 2', seq: 'S R S | R g R | g M g | M P M | P d P | d n d | n S\' n' },
+      { name: 'Alankar 3 — Thirds', seq: 'S g | R M | g P | M d | P n | d S\'' },
+      { name: 'Alankar 4 — Five-note', seq: 'S R g R S | R g M g R | g M P M g | M P d P M | P d n d P | d n S\' n d' }
+    ],
+    phrases: [
+      { name: 'Phrase 1 — ascending', seq: 'S R g M | P d n S\'' },
+      { name: 'Phrase 2 — descending', seq: 'S\' n d P | M g R S' },
+      { name: 'Phrase 3 — Bollywood cadence', seq: 'g M P d | n d P M | g R S' }
     ]
   }
 };
@@ -1971,7 +2002,9 @@ function buildStatic(){
     {k:'yaman',    label:'Yaman'},
     {k:'bhairav',  label:'Bhairav'},
     {k:'kafi',     label:'Kafi'},
-    {k:'eriaali',  label:'Eri Aali'}
+    {k:'eriaali',  label:'Eri Aali'},
+    {k:'bhairavi', label:'Bhairavi'},
+    {k:'aeolian',  label:'Natural Minor'}
   ];
   $('#dpModeChips').innerHTML = dpModes.map(m =>
     '<button type="button" class="chip" data-m="'+m.k+'" aria-pressed="false">'+m.label+'</button>'
