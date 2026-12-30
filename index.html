@@ -244,6 +244,10 @@ details.tap summary{cursor:pointer;color:var(--muted);font-size:13px;min-height:
 .dp-vol input{flex:1}
 .dp-controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .dp-controls .btn{flex:1 1 120px}
+.dp-mode-group{display:flex;flex-wrap:wrap;gap:6px;width:100%;align-items:center}
+.dp-group-lbl{width:100%;margin-bottom:-2px}
+#dpDurSeg{width:100%}
+#dpDurSeg button{flex:1}
 </style>
 </head>
 <body>
@@ -456,6 +460,10 @@ details.tap summary{cursor:pointer;color:var(--muted);font-size:13px;min-height:
           <span class="strings" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           <span class="tl">Start tanpura</span>
         </button>
+        <div class="dp-vol">
+          <span>Volume</span>
+          <input id="dpTanVolSetup" type="range" min="0" max="1" step="0.05">
+        </div>
       </div>
       <button class="btn primary" id="dpStartBtn" type="button">Start Practice</button>
     </div>
@@ -478,9 +486,13 @@ details.tap summary{cursor:pointer;color:var(--muted);font-size:13px;min-height:
         <span class="strings" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span class="tl">Tanpura</span>
       </button>
-      <div class="dp-vol" style="min-width:160px">
-        <span>Vol</span>
+      <div class="dp-vol" style="min-width:140px">
+        <span>Tanpura</span>
         <input id="dpTanVol" type="range" min="0" max="1" step="0.05">
+      </div>
+      <div class="dp-vol" style="min-width:140px">
+        <span>Tabla</span>
+        <input id="dpTablaVol" type="range" min="0" max="1" step="0.05" value="0.6">
       </div>
     </div>
     <div class="dp-controls">
@@ -706,7 +718,7 @@ const RAAG_DATA = {
     ],
     phrases: [
       { name: 'Sthayi', seq: 'n, d, S r | g M r S' },
-      { name: 'Antara', seq: 'M P d n | S\' n d P M g r S' }
+      { name: 'Antara', seq: 'M P d n | S\' r\' S\' n | d P M g r S' }
     ]
   },
   bhairavi: {
@@ -836,14 +848,12 @@ function dpSchedTabla(){
 }
 
 function startTabla(){
-  /* tabla disabled — re-enable when a real sample is available
   if(!ac) return;
   dpTablaTimer.next = ac.currentTime + 0.15;
   dpTablaTimer.beat = 0;
   clearInterval(dpTablaTimer.timer);
   dpTablaTimer.timer = setInterval(dpSchedTabla, 80);
   dpSchedTabla();
-  */
 }
 
 function stopTabla(){
@@ -1996,18 +2006,23 @@ function buildStatic(){
     const o = document.createElement('option'); o.value = m;
     o.textContent = saLabel(m) + ' · ' + midiHz(m).toFixed(0) + ' Hz'; sel.appendChild(o);
   }
-  const dpModes = [
-    {k:'sargam',   label:'Basic Sargam'},
-    {k:'bhoopali', label:'Bhoopali'},
-    {k:'yaman',    label:'Yaman'},
-    {k:'bhairav',  label:'Bhairav'},
-    {k:'kafi',     label:'Kafi'},
-    {k:'eriaali',  label:'Eri Aali'},
-    {k:'bhairavi', label:'Bhairavi'},
-    {k:'aeolian',  label:'Natural Minor'}
+  const dpGroups = [
+    { label: 'Scale', modes: [{k:'sargam', label:'Basic Sargam'}] },
+    { label: 'Raag', modes: [
+      {k:'bhoopali', label:'Bhoopali'},
+      {k:'yaman',    label:'Yaman'},
+      {k:'bhairav',  label:'Bhairav'},
+      {k:'kafi',     label:'Kafi'},
+      {k:'eriaali',  label:'Eri Aali'},
+      {k:'bhairavi', label:'Bhairavi'},
+      {k:'aeolian',  label:'Natural Minor'}
+    ]}
   ];
-  $('#dpModeChips').innerHTML = dpModes.map(m =>
-    '<button type="button" class="chip" data-m="'+m.k+'" aria-pressed="false">'+m.label+'</button>'
+  $('#dpModeChips').innerHTML = dpGroups.map(g =>
+    '<div class="dp-mode-group">' +
+    '<span class="eyebrow dp-group-lbl">'+g.label+'</span>' +
+    g.modes.map(m => '<button type="button" class="chip" data-m="'+m.k+'" aria-pressed="false">'+m.label+'</button>').join('') +
+    '</div>'
   ).join('');
 }
 function setSa(m){
@@ -2041,9 +2056,9 @@ function wire(){
   $('#vol').addEventListener('input', e => {
     state.vol = Number(e.target.value); persist();
     if(ac && state.tanpura) tanBus.gain.setTargetAtTime(state.vol, ac.currentTime, .05);
-    /* sync practice + dp session sliders */
     $('#practiceTanVol').value = state.vol;
     $('#dpTanVol').value = state.vol;
+    $('#dpTanVolSetup').value = state.vol;
   });
   /* practice session tanpura vol */
   $('#practiceTanVol').value = state.vol;
@@ -2052,6 +2067,7 @@ function wire(){
     if(ac && state.tanpura) tanBus.gain.setTargetAtTime(state.vol, ac.currentTime, .05);
     $('#vol').value = state.vol;
     $('#dpTanVol').value = state.vol;
+    $('#dpTanVolSetup').value = state.vol;
   });
   $('#micBtn').addEventListener('click', enableMic);
   $('#outSeg').addEventListener('click', async e => {
@@ -2094,7 +2110,11 @@ function wire(){
   });
   $('#rRetry').addEventListener('click', () => { $('#result').hidden = true; stopListen(); resetRun(); renderPractice(); setMsg(modeMsg()); });
   $('#rBack').addEventListener('click', () => show('home'));
-  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('#result').hidden) show('home'); });
+  document.addEventListener('keydown', e => {
+    if(e.key !== 'Escape') return;
+    if(!$('#result').hidden) show('home');
+    else if(!$('#dp-result').hidden){ $('#dp-result').hidden = true; if(state.tanpura) stopTanpura(); show('home'); }
+  });
 
   /* ---- daily practice ---- */
   $('#dpEntryBtn').addEventListener('click', () => show('dp-setup'));
@@ -2139,6 +2159,19 @@ function wire(){
     if(ac && state.tanpura) tanBus.gain.setTargetAtTime(state.vol, ac.currentTime, .05);
     $('#vol').value = state.vol;
     $('#practiceTanVol').value = state.vol;
+    $('#dpTanVolSetup').value = state.vol;
+  });
+
+  $('#dpTanVolSetup').addEventListener('input', e => {
+    state.vol = Number(e.target.value); persist();
+    if(ac && state.tanpura) tanBus.gain.setTargetAtTime(state.vol, ac.currentTime, .05);
+    $('#vol').value = state.vol;
+    $('#practiceTanVol').value = state.vol;
+    $('#dpTanVol').value = state.vol;
+  });
+  $('#dpTablaVol').addEventListener('input', e => {
+    dp.tablaVol = Number(e.target.value);
+    if(dp.tablaGain && ac) dp.tablaGain.gain.setTargetAtTime(dp.tablaVol, ac.currentTime, 0.05);
   });
 
   $('#dprAgain').addEventListener('click', () => {
@@ -2162,7 +2195,6 @@ const dp = {
   elapsed: 0,
   phases: [],
   phaseIdx: 0,
-  phaseElapsed: 0,
   exIdx: 0,
   exElapsed: 0,
   status: 'idle',
@@ -2171,6 +2203,7 @@ const dp = {
   schedNext: 0,
   schedIdx: 0,
   curNoteIdx: 0,
+  prevCurNoteIdx: -1,
   raf: 0,
   lastTs: 0,
   randomPool: [],
@@ -2182,10 +2215,12 @@ function dpGenRandomPool(mode){
   const pools = {
     sargam:   ['S','R','G','M','P','D','N'],
     bhoopali: ['S','R','G','P','D'],
-    yaman:    ['N','R','G','m','P','D'],
+    yaman:    ['S','R','G','m','P','D','N'],
     bhairav:  ['S','r','G','M','P','d','N'],
     kafi:     ['S','R','g','M','P','D','n'],
-    eriaali:  ['S','r','g','M','P','d','n']
+    eriaali:  ['S','r','g','M','P','d','n'],
+    bhairavi: ['S','r','g','M','P','d','n'],
+    aeolian:  ['S','R','g','M','P','d','n']
   };
   const base = pools[mode] || pools.sargam;
   const out = [];
@@ -2194,6 +2229,21 @@ function dpGenRandomPool(mode){
     out.push({k, oct:0, c:SW[k].c, grp:0});
   }
   return out;
+}
+
+function dpUpdateRandomDisplay(){
+  const pool = dp.randomPool;
+  if(!pool.length) return;
+  const n = pool[dp.curNoteIdx % pool.length];
+  const box = $('#dpTiles');
+  box.innerHTML = '';
+  const g = document.createElement('div'); g.className = 'grp'; box.appendChild(g);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'tile hear';
+  b.setAttribute('aria-label', SW[n.k].n);
+  const s = SW[n.k];
+  b.innerHTML = '<span class="g ' + (s.kind||'') + '">' + s.d +
+    '<i class="oc"></i><i class="vr"></i></span><span class="r">' + s.n + '</span>';
+  g.appendChild(b);
 }
 
 function dpLoadExercise(){
@@ -2263,7 +2313,6 @@ function dpAdvanceExercise(){
 
 function dpAdvancePhase(){
   dp.phaseIdx++;
-  dp.phaseElapsed = 0;
   dp.exIdx = 0;
   if(dp.phaseIdx >= dp.phases.length){
     dpFinish();
@@ -2277,6 +2326,7 @@ function dpFinish(){
   dp.status = 'done';
   cancelAnimationFrame(dp.raf); dp.raf = 0;
   stopTabla();
+  touchStreak(); persist(); renderTop();
   dpRenderSummary();
 }
 
@@ -2286,11 +2336,18 @@ function dpFrame(ts){
 
   const fdt = Math.min(0.1, (ts - dp.lastTs) / 1000);
   dp.lastTs = ts;
-  dp.elapsed     += fdt;
-  dp.phaseElapsed += fdt;
-  dp.exElapsed   += fdt;
+  dp.elapsed   += fdt;
+  dp.exElapsed += fdt;
 
   dpScheduleNotes();
+
+  /* update random drill display when playing note changes */
+  if(dp.curNoteIdx !== dp.prevCurNoteIdx){
+    dp.prevCurNoteIdx = dp.curNoteIdx;
+    const rph = dp.phases[dp.phaseIdx];
+    const rex = rph && rph.exercises[dp.exIdx];
+    if(rex && rex.random) dpUpdateRandomDisplay();
+  }
 
   const phase = dp.phases[dp.phaseIdx];
   if(phase && dp.exElapsed >= phase.sliceSec) dpAdvanceExercise();
@@ -2303,29 +2360,34 @@ function dpFrame(ts){
   const bar = $('#dpBar');
   if(bar) bar.style.width = (dp.elapsed / dp.totalSec * 100) + '%';
 
-  const ex = phase && phase.exercises[dp.exIdx];
-  const tileCount = ex && ex.random ? Math.min(dp.randomPool.length, 7) : (ex && ex.notes ? ex.notes.length : 0);
-  $$('#dpTiles .tile').forEach((t, i) => t.classList.toggle('hear', i === dp.curNoteIdx));
+  /* tile highlight — re-read phase after potential advance */
+  const curPhase = dp.phases[dp.phaseIdx];
+  const curEx = curPhase && curPhase.exercises[dp.exIdx];
+  if(curEx && !curEx.random){
+    $$('#dpTiles .tile').forEach((t, i) => t.classList.toggle('hear', i === dp.curNoteIdx));
+  }
 }
 
 function dpStartSession(mode, totalSec){
-  dp.mode       = mode;
-  dp.totalSec   = totalSec;
-  dp.elapsed    = 0;
-  dp.phaseIdx   = 0;
-  dp.phaseElapsed = 0;
-  dp.exIdx      = 0;
-  dp.exElapsed  = 0;
-  dp.schedIdx   = 0;
-  dp.curNoteIdx = 0;
-  dp.status     = 'running';
-  dp.phases     = buildDailyPhases(mode, totalSec);
+  dp.mode           = mode;
+  dp.totalSec       = totalSec;
+  dp.elapsed        = 0;
+  dp.phaseIdx       = 0;
+  dp.exIdx          = 0;
+  dp.exElapsed      = 0;
+  dp.schedIdx       = 0;
+  dp.curNoteIdx     = 0;
+  dp.prevCurNoteIdx = -1;
+  dp.status         = 'running';
+  dp.phases         = buildDailyPhases(mode, totalSec);
 
   audio();
+  if(dp.tablaGain) try{ dp.tablaGain.disconnect(); }catch(e){}
   dp.tablaGain = ac.createGain();
   dp.tablaGain.gain.value = dp.tablaVol;
   dp.tablaGain.connect(master);
   startTabla();
+  $('#dpTablaVol').value = dp.tablaVol;
 
   dpLoadExercise();
   dpRenderSession();
@@ -2371,6 +2433,7 @@ function dpRenderSetup(){
     b.setAttribute('aria-pressed', String(Number(b.dataset.v) === dpState.dur)));
   $('#dpTempo').value = state.tempo;
   $('#dpTempoOut').textContent = state.tempo + ' bpm';
+  $('#dpTanVolSetup').value = state.vol;
 }
 
 function dpRenderSession(){
@@ -2384,7 +2447,7 @@ function dpRenderSession(){
 
   const box = $('#dpTiles'); box.innerHTML = '';
   const notes = ex.random
-    ? (dp.randomPool.length ? dp.randomPool.slice(0, 8) : dpGenRandomPool(dp.mode).slice(0, 8))
+    ? (dp.randomPool.length ? [dp.randomPool[dp.curNoteIdx % dp.randomPool.length]] : [])
     : (ex.notes || []);
   let g = null, gi = -1;
   notes.forEach((n, i) => {
